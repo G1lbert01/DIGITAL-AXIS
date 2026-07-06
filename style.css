@@ -1,0 +1,282 @@
+:root {
+    --primary: #1565C0;
+    --primary-light: #1E88E5;
+    --accent: #FF9800;
+    --bg-main: #F5F7FA;
+    --bg-card: #FFFFFF;
+    --text-main: #263238;
+    --text-muted: #78909C;
+    --success: #4CAF50;
+    --danger: #E53935;
+    --border: #E0E0E0;
+    --font: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: var(--font);
+}
+
+body {
+    background-color: var(--bg-main);
+    color: var(--text-main);
+}
+
+/* Authentication Page Styling */
+.auth-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vget;
+    height: 100vh;
+    background: linear-gradient(135deg, var(--primary) 0%, #0D47A1 100%);
+}
+
+.auth-card {
+    background: var(--bg-card);
+    padding: 2.5rem;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+    width: 100%;
+    max-width: 420px;
+    border-top: 5px solid var(--accent);
+}
+
+.auth-title {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--primary);
+    text-align: center;
+    margin-bottom: 0.5rem;
+}
+
+.auth-subtitle {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    margin-bottom: 2rem;
+}
+
+/* Application Core Shell Layout */
+/* 1. Setup the main grid viewport layout */
+.app-layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* 2. Lock the sidebar permanently in place on the left side */
+.sidebar {
+    width: 260px;          /* Matches your layout width design */
+    height: 100vh;         /* Forces full-viewport height coverage */
+    position: fixed;       /* Locks it to the browser viewport screen */
+    top: 0;
+    left: 0;
+    z-index: 1000;         /* Keeps it floating securely on top of other components */
+    background-color: #0b172a; /* Midnight brand color */
+    overflow-y: auto;      /* Allows sidebar menu links to scroll internally if screen is tiny */
+}
+
+/* 3. Shift the main content container right so it doesn't hide behind the locked sidebar */
+.main-content {
+    margin-left: 260px;    /* MUST match the exact width of your sidebar precisely */
+    flex: 1;
+    min-width: 0;          /* Prevents code container scaling blowouts */
+    background-color: #f8fafc;
+}
+
+.sidebar-header {
+    padding: 1.5rem;
+    font-size: 1.3rem;
+    font-weight: bold;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    color: var(--accent);
+    text-align: center;
+}
+
+.sidebar-menu {
+    list-style: none;
+    padding: 1rem 0;
+    flex-grow: 1;
+}
+
+.sidebar-item a {
+    display: flex;
+    align-items: center;
+    padding: 0.85rem 1.5rem;
+    color: #CFD8DC;
+    text-decoration: none;
+    font-size: 0.95rem;
+    transition: all 0.2s ease;
+}
+
+.sidebar-item a:hover, .sidebar-item.active a {
+    background-color: var(--primary);
+    color: #ffffff;
+    border-left: 4px solid var(--accent);
+}
+
+.main-content {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+}
+
+.top-navbar {
+    height: 60px;
+    background-color: var(--bg-card);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2rem;
+}
+
+.view-container {
+    padding: 2rem;
+    flex-grow: 1;
+}
+
+/* UI Elements & Components */
+.form-group {
+    margin-bottom: 1.25rem;
+}
+
+.form-label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 0.4rem;
+    font-size: 0.9rem;
+}
+
+.form-control {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.form-control:focus {
+    border-color: var(--primary);
+}
+
+.btn {
+    display: inline-block;
+    width: 100%;
+    padding: 0.75rem 1rem;
+    background-color: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+    text-align: center;
+    text-decoration: none;
+}
+
+.btn:hover {
+    background-color: #0D47A1;
+}
+
+.btn-accent {
+    background-color: var(--accent);
+}
+
+.btn-accent:hover {
+    background-color: #E68A00;
+}
+
+.alert {
+    padding: 0.75rem 1rem;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    margin-bottom: 1rem;
+}
+
+.alert-danger {
+    background-color: #FFEBEE;
+    color: var(--danger);
+    border: 1px solid #FFCDD2;
+}
+
+/* Dashboard Metric Metric Grid */
+.metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.metric-card {
+    background: var(--bg-card);
+    border-radius: 8px;
+    padding: 1.5rem;
+    border-left: 5px solid var(--primary);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+
+.metric-card.accent { border-left-color: var(--accent); }
+.metric-card.success { border-left-color: var(--success); }
+.metric-card.danger { border-left-color: var(--danger); }
+
+.metric-title {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+}
+
+.metric-value {
+    font-size: 1.8rem;
+    font-weight: 700;
+}
+
+/* Tables styling */
+.data-table-container {
+    background: var(--bg-card);
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.table-title {
+    font-size: 1.2rem;
+    margin-bottom: 1rem;
+    font-weight: 600;
+}
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.data-table th, .data-table td {
+    padding: 1rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.data-table th {
+    background-color: #F8F9FA;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.badge {
+    padding: 0.25rem 0.6rem;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.badge-danger { background: #FFEBEE; color: var(--danger); }
+.badge-success { background: #E8F5E9; color: var(--success); }
