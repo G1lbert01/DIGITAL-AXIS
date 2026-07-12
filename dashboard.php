@@ -3,29 +3,33 @@ require_once 'db.php';
 require_once 'auth.php';
 check_auth();
 
-// Fetch live metrics using native SQL Aggregations
-$today = date('Y-m-d');
+// --- DYNAMIC SCHEMA ADAPTER ENGINE ---
+try {
+    // 1. Detect Sales Quantity Column
+    $sales_cols = $pdo->query("DESCRIBE sales")->fetchAll(PDO::FETCH_COLUMN);
+    $qty_col = 'quantity_sold';
+    if (in_array('quantity', $sales_cols)) { $qty_col = 'quantity'; }
+    if (in_array('qty', $sales_cols)) { $qty_col = 'qty'; }
 
-$salesStmt = $pdo->prepare("SELECT SUM(quantity * selling_price) as total FROM sales WHERE DATE(date_sold) = ?");
-$salesStmt->execute([$today]);
-$todaySales = $salesStmt->fetch()['total'] ?? 0;
+    // 2. Detect Inventory Price Column
+    $prod_cols = $pdo->query("DESCRIBE products")->fetchAll(PDO::FETCH_COLUMN);
+    $price_col = 'selling_price'; // Default fallback
+    if (in_array('unit_price', $prod_cols)) { $price_col = 'unit_price'; }
+    elseif (in_array('price', $prod_cols)) { $price_col = 'price'; }
+    elseif (in_array('buying_price', $prod_cols)) { $price_col = 'buying_price'; }
 
-$stockStmt = $pdo->query("SELECT COUNT(*) as low_count FROM products WHERE stock <= low_stock_threshold");
-$lowStockCount = $stockStmt->fetch()['low_count'] ?? 0;
+} catch (Exception $e) {
+    die("Database Schema Inspection Failed: " . $e->getMessage());
+}
 
-$productStmt = $pdo->query("SELECT COUNT(*) as total_count FROM products");
-$totalProducts = $productStmt->fetch()['total_count'] ?? 0;
+// --- METRICS CALCULATION ENGINE ---
+$total_units = $pdo->query("SELECT SUM($qty_col) AS total FROM sales")->fetch()['total'] ?? 0;
+$total_revenue = $pdo->query("SELECT SUM(amount_paid) AS total FROM sales")->fetch()['total'] ?? 0.00;
+$laptop_stock = $pdo->query("SELECT SUM(stock) AS total FROM products")->fetch()['total'] ?? 0;
+$accessory_stock = $pdo->query("SELECT SUM(stock) AS total FROM accessories")->fetch()['total'] ?? 0;
 
-$expenseStmt = $pdo->query("SELECT SUM(amount) as total FROM expenses WHERE MONTH(date_incurred) = MONTH(CURRENT_DATE()) AND YEAR(date_incurred) = YEAR(CURRENT_DATE())");
-$monthlyExpenses = $expenseStmt->fetch()['total'] ?? 0;
-
-// Fetch Recent Sales Activity
-$recentSales = $pdo->query("SELECT s.*, p.brand, p.model FROM sales s JOIN products p ON s.product_id = p.id ORDER BY s.date_sold DESC LIMIT 5")->fetchAll();
-
-// Fetch Low Stock Warning list
-$lowStockItems = $pdo->query("SELECT brand, model, stock, low_stock_threshold FROM products WHERE stock <= low_stock_threshold ORDER BY stock ASC LIMIT 5")->fetchAll();
-$total_stock_qty = $pdo->query("SELECT SUM(stock) FROM products")->fetchColumn() ?? 0;
-
+// Fetch Recent Transactions
+$recent_sales = $pdo->query("SELECT * FROM sales ORDER BY date_sold DESC LIMIT 5")->fetchAll();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -35,9 +39,107 @@ $total_stock_qty = $pdo->query("SELECT SUM(stock) FROM products")->fetchColumn()
     <link rel="icon" type="image/png" href="logo.png">
     <title>Dashboard - Digital Axis</title>
     <link rel="stylesheet" href="style.css">
-</head>
-<style>
-    /* --- DIGITAL AXIS INTEGRATED LOGO BRANDING STYLE MODULE --- */
+    <style>
+        body { 
+            margin: 0;
+            padding: 0; 
+            background-color: #f8fafc; 
+            font-family: 'Segoe UI', sans-serif; 
+        }
+        .app-layout { 
+            display: flex; 
+            min-height: 100vh; 
+        }
+        .sidebar { 
+            width: 260px; 
+            height: 100vh; 
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            background-color: #0b172a; 
+        }
+        .main-content { 
+            margin-left: 260px; 
+            flex: 1; 
+            padding: 2rem; 
+        }
+        .sidebar-header { 
+            padding: 1.25rem 1rem; 
+            background-color: #070f1e; 
+            text-align: center; 
+        }
+        .logo-text { 
+            color: #ffffff; 
+            font-weight: 800; 
+            font-size: 1.1rem; 
+            letter-spacing: 1px; 
+        }
+        
+        /* LEFT STRIPE DESIGN ACCENT */
+        .metrics-grid { 
+            display: grid; 
+            grid-template-columns: repeat(4, 1fr); 
+            gap: 1.5rem; 
+            margin-top: 1.5rem; 
+        }
+        .metric-card { 
+            background: white; 
+            border-radius: 8px; 
+            padding: 1.2rem 1.5rem; 
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02); 
+            border: 1px solid #e2e8f0;
+            border-left-width: 5px; 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: center;
+        }
+        .blue-stripe { 
+            border-left-color: #0256cc; 
+        }
+        .orange-stripe { 
+            border-left-color: #ff9800; 
+        }
+        .red-stripe { 
+            border-left-color: #d32f2f; 
+        }
+        .green-stripe { 
+            border-left-color: #2e7d32; 
+        }
+
+        .metric-title { 
+            font-size: 0.8rem; 
+            color: #748293; 
+            font-weight: 700; 
+            text-transform: uppercase; 
+            margin-bottom: 0.4rem; 
+        }
+        .metric-value { 
+            font-size: 1.7rem; 
+            font-weight: 700; 
+            color: #1e293b; 
+        }
+        
+        .data-table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            margin-top: 1rem; 
+            background: white; 
+            border-radius: 8px; 
+            overflow: hidden; 
+            border: 1px solid #e2e8f0; 
+        }
+        .data-table th, .data-table td { 
+            padding: 0.85rem 1rem; 
+            text-align: left; 
+            border-bottom: 1px solid #e2e8f0; 
+            font-size: 0.9rem; 
+        }
+        .data-table th { 
+            background: #f8fafc; 
+            color: #475569; 
+            font-weight: 600; 
+        }
+           /* --- DIGITAL AXIS INTEGRATED LOGO BRANDING STYLE MODULE --- */
 .sidebar-header {
     padding: 1.25rem 1rem !important;
     background-color: #0b172a; /* Slightly darker midnight blue tint for branding accent contrast */
@@ -83,11 +185,11 @@ $total_stock_qty = $pdo->query("SELECT SUM(stock) FROM products")->fetchColumn()
     pointer-events: none;
     z-index: 0;
 }
-</style>
+    </style>
+</head>
 <body>
-
 <div class="app-layout">
-    <aside class="sidebar">
+         <aside class="sidebar">
         <div class="sidebar-header">
         <a href="dashboard.php" style="text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 10px;">
         <img src="logo.png" alt="Digital Axis Logo" class="sidebar-logo">
@@ -97,6 +199,7 @@ $total_stock_qty = $pdo->query("SELECT SUM(stock) FROM products")->fetchColumn()
             <li class="sidebar-item active"><a href="dashboard.php">🏠 Dashboard</a></li>
             <li class="sidebar-item"><a href="products.php">📦 Stock</a></li>
             <li class="sidebar-item"><a href="sales.php">🛒 New Transaction</a></li>
+            <li class="sidebar-item"><a href="accessories.php">🔌 Accessories Vault</a></li>
             <li class="sidebar-item"><a href="expenses.php">💰 Expense Tracker</a></li>
             <li class="sidebar-item"><a href="reports.php">📊 Report</a></li>
             <li class="sidebar-item" style="margin-top:auto;"><a href="logout.php" style="color: #FF8A80;">🚪 Logout</a></li>
@@ -104,85 +207,65 @@ $total_stock_qty = $pdo->query("SELECT SUM(stock) FROM products")->fetchColumn()
     </aside>
 
     <main class="main-content">
-        <header class="top-navbar">
-            <div style="font-weight: 600; font-size: 1.1rem;">Operational Overview Matrix</div>
-            <div style="font-size: 0.95rem; color: var(--text-muted);">
-                Welcome back, <strong><?php echo htmlspecialchars($_SESSION['user_name']); ?></strong> (<?php echo htmlspecialchars($_SESSION['user_role']); ?>)
-            </div>
+        <header style="border-bottom: 1px solid #e2e8f0; padding-bottom: 1rem;">
+            <div style="font-weight: 700; font-size: 1.3rem; color: #0b172a;">Management Dashboard Overview</div>
         </header>
 
-        <div class="view-container">
-            <section class="metrics-grid">
-                <div class="metric-card">
-                    <div class="metric-title">Sales Generated Today</div>
-                    <div class="metric-value"><?php echo number_format($todaySales); ?>RWF</div>
-                </div>
-                <div class="metric-card success">
-                    <div class="metric-title">Number of Brands</div>
-                    <div class="metric-value"><?php echo $totalProducts; ?> Models</div>
-                </div>
-                <div class="metric-card" style="border-left: 5px solid var(--accent);">
-                    <div class="metric-title">Total Number of Laptops</div>
-                    <div class="metric-value"><?php echo number_format($total_stock_qty); ?> Pieces</div>
-                </div>
-            </section>
-
-            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem;">
-                <div class="data-table-container">
-                    <div class="table-title">Recent Warehouse Transactions Log</div>
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Time</th>
-                                <th>Equipment Detail</th>
-                                <th>Quantity</th>
-                                <th>Amount</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php if(empty($recentSales)): ?>
-                                <tr><td colspan="4" style="text-align:center; color:var(--text-muted);">No transactions completed today.</td></tr>
-                            <?php else: ?>
-                                <?php foreach($recentSales as $sale): ?>
-                                <tr>
-                                    <td><?php echo date('H:i A', strtotime($sale['date_sold'])); ?></td>
-                                    <td><?php echo htmlspecialchars($sale['brand'] . ' ' . $sale['model']); ?></td>
-                                    <td><?php echo $sale['quantity']; ?> u</td>
-                                    <td><strong><?php echo number_format($sale['quantity'] * $sale['selling_price']); ?> RWF</strong></td>
-                                </tr>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="data-table-container">
-                    <div class="table-title" style="color: var(--danger);">Depleted Inventory Watch</div>
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Model Asset</th>
-                                <th>Stock Available</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php if(empty($lowStockItems)): ?>
-                                <tr><td colspan="2" style="text-align:center; color:var(--success); font-weight:600;">✓ Inventory levels robust.</td></tr>
-                            <?php else: ?>
-                                <?php foreach($lowStockItems as $item): ?>
-                                <tr>
-                                    <td style="font-size: 0.9rem;"><?php echo htmlspecialchars($item['brand'] . ' ' . $item['model']); ?></td>
-                                    <td><span class="badge badge-danger"><?php echo $item['stock']; ?> remaining</span></td>
-                                </tr>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </tbody>
-                    </table>
-                </div>
+        <div class="metrics-grid">
+            <div class="metric-card blue-stripe">
+                <div class="metric-title">Daily Cash Received</div>
+                <div class="metric-value"><?php echo number_format($total_revenue, 0); ?> RWF</div>
             </div>
+            <div class="metric-card orange-stripe">
+                <div class="metric-title">Total Units Cleared</div>
+                <div class="metric-value"><?php echo $total_units; ?> Pieces</div>
+            </div>
+            <div class="metric-card green-stripe">
+                <div class="metric-title">Computers in Stock</div>
+                <div class="metric-value"><?php echo $laptop_stock; ?> Pieces</div>
+            </div>
+            <div class="metric-card red-stripe">
+                <div class="metric-title">Accessories in Stock</div>
+                <div class="metric-value"><?php echo $accessory_stock; ?> Pieces</div>
+            </div>
+        </div>
+
+        <div style="margin-top: 2.5rem; background: white; padding: 1.5rem; border-radius: 12px; border: 1px solid #e2e8f0;">
+            <div style="font-weight: 700; font-size: 1.1rem; color: #1e293b; margin-bottom: 1rem;">Recent Transactions Journal Feed</div>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Consumer Context</th>
+                        <th>Category Type</th>
+                        <th>Volume Sold</th>
+                        <th>Settlement Route</th>
+                        <th>Collected Inflows</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($recent_sales)): ?>
+                        <tr><td colspan="6" style="text-align: center; color: #94a3b8;">No recent items cleared today.</td></tr>
+                    <?php else: ?>
+                        <?php foreach ($recent_sales as $sale): ?>
+                            <tr>
+                                <td><?php echo htmlspecialchars($sale['date_sold']); ?></td>
+                                <td><?php echo htmlspecialchars($sale['customer_name']); ?></td>
+                                <td>
+                                    <span style="padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight:700; background: <?php echo $sale['item_type'] === 'accessory' ? '#e0f2fe; color: #0369a1;' : '#f0fdf4; color: #166534;'; ?>">
+                                        <?php echo strtoupper($sale['item_type']); ?>
+                                    </span>
+                                </td>
+                                <td><?php echo htmlspecialchars($sale[$qty_col]); ?></td>
+                                <td>💳 <?php echo htmlspecialchars($sale['payment_method']); ?></td>
+                                <td style="font-weight: 700; color: #0f172a;"><?php echo number_format($sale['amount_paid'], 0); ?> RWF</td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
         </div>
     </main>
 </div>
-
 </body>
 </html>
